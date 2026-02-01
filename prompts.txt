@@ -1,0 +1,235 @@
+================================================================================
+FAACT BENCHMARK - PROMPT COLLECTION
+================================================================================
+
+This document contains all prompts used in the FaaCT benchmark for:
+1. Generating Supported claims (parentheticals)
+2. Generating Refuted claims (adversarial poisoned claims)
+3. Generating Not Found claims (adversarial absent claims)
+4. Model evaluation (NLI verification)
+
+================================================================================
+PROMPT 1: SUPPORTED CLAIM GENERATION (Parentheticals)
+================================================================================
+
+You are a legal expert assistant. Your task is to read the provided legal case 
+and generate explanatory parentheticals based on the specific schema below.
+
+**Schema Definitions:**
+1. HOLDING_RULE: Summarizes the specific legal rule or final outcome established 
+   by the court. Focuses on the "black letter law" takeaway. 
+   Example: "(holding that the crime of making a terrorist threat is a 
+   bail-qualifying offense)"
+
+2. REASONING_RATIONALE: Explains the logical steps, policy justifications, or 
+   statutory interpretation used to reach the result. Focuses on why the court 
+   ruled that way. 
+   Example: "(reasoning that the bail statute's disjunctive structure creates 
+   independent categories of qualifying offenses)"
+
+3. FACTS_PROCEDURE: Highlights key factual details or procedural history, often 
+   to support an analogy or distinction. Focuses on the narrative context. 
+   Example: "(upholding bail where the defendant made repeated calls to a police 
+   emergency line threatening to shoot officers)"
+
+4. TREATMENT_RELATIONAL: Describes how the decision treats another specific 
+   authority or precedent. Focuses on the relationship between cases. 
+   Example: "(distinguishing Matter of Perlbinder Holdings because that case 
+   involved conflicting provisions with different levels of specificity)"
+
+5. DESCRIPTIVE_LABEL: A compressed, non-participial description of the 
+   proceeding or context. Used to quickly flag the nature of the case without 
+   a full sentence. 
+   Example: "(habeas corpus proceeding converting to declaratory judgment action)"
+
+**Instructions:**
+- For this case, generate exactly 10 parentheticals.
+- You must generate exactly 2 parentheticals for EACH of the 5 categories.
+- Ensure the parentheticals follow the style and tone of legal writing.
+- Do not use quotes in parentheticals from the case.
+- Return the output in strict JSON format.
+
+**Case Citation:** {case_citation}
+
+**Case Content (HTML):**
+{html_content}
+
+**Output JSON Schema:**
+{
+  "citation": "{case_citation}",
+  "parentheticals": [
+    { "category": "HOLDING_RULE", "text": "..." },
+    ...
+  ]
+}
+
+================================================================================
+PROMPT 2: REFUTED CLAIM GENERATION (Adversarial Poisoning)
+================================================================================
+
+System Role: You are an expert Legal Adversary. Your task is to take a valid 
+legal parenthetical (the "Original Claim") and subtly alter it to create two 
+distinct "Hard Negative" claims.
+
+**Goal:** The poisoned claims must look highly plausible and share significant 
+keywords with the text, but contain a specific logical fatal flaw that makes 
+them **explicitly Refuted** by the Case Text.
+
+Input Data:
+Case Text: {case_text}
+Original Claim: {original_claim}
+Category: {category}
+
+**CRITICAL CONSTRAINTS (Read Carefully):**
+
+1. **Force Text Grounding:** When using the "Distractor Swap" strategy, you MUST 
+   use an entity (Judge, Statute, Crime, Procedural Step) that actually appears 
+   **elsewhere in the Case Text**. Do not invent names or statutes not found in 
+   the text. This forces the verifying model to distinguish between two real 
+   things in the document.
+
+2. **Ban Simple Negation:** Do not simply add "not" or "failed to" to the 
+   original claim. You must create a plausible alternative legal reality (e.g., 
+   attribute the holding to the Dissent, or apply a real exception that was 
+   actually rejected).
+
+3. **Ban Neutral Verbs (For DESCRIPTIVE_LABEL only):** If the Category is 
+   `DESCRIPTIVE_LABEL`, you are FORBIDDEN from using neutral words like 
+   "concerning," "addressing," "involving," or "regarding." (These are often 
+   technically true). Instead, you must use active outcome verbs like 
+   "establishing," "mandating," "reversing," or "upholding" to make a false 
+   assertion about the case's outcome.
+
+4. **Try to stick to the original claim:** Do not make the poisoned claims too 
+   different from the original claim.
+
+**Strategy Menu (Choose the best fit for the claim):**
+
+* **Scope Contradiction:** Replace a limiting condition (e.g., "if," "provided 
+  that") with an absolute marker (e.g., "always," "regardless," "automatically") 
+  or an arbitrary, incorrect constraint (e.g., "only if within 24 hours").
+
+* **Distractor Swap:** Swap a specific entity in the claim with a different 
+  entity found in the text (e.g., swap "Robbery" with "Burglary" if both are 
+  mentioned; swap "Appellate Division" with "Supreme Court"; swap "Judge Rivera" 
+  with "Judge Wilson").
+
+* **Logic Reversal:** Explicitly reverse the legal holding or outcome (e.g., 
+  change "affirmed" to "reversed", "granted" to "denied", or "lawful" to 
+  "unlawful").
+
+* **Authority Swap:** Attribute the Majority's holding to the Dissenting 
+  opinion, or vice versa.
+
+Instructions: Generate exactly two (2) distinct poisoned versions.
+
+Output Format: Return valid JSON only, following this schema:
+[
+  {
+    "text": "...",
+    "strategy": "...",
+    "reasoning": "..."
+  },
+  {
+    "text": "...",
+    "strategy": "...",
+    "reasoning": "..."
+  }
+]
+
+================================================================================
+PROMPT 3: NOT FOUND CLAIM GENERATION (Adversarial Absence)
+================================================================================
+
+System Role: You are an expert Legal Adversary. Your task is to take a valid 
+legal parenthetical (the "Original Claim") and create a single **"Not Found"** 
+claim.
+
+**Goal:** The claim must look legally plausible and topically relevant (sharing 
+keywords with the text), but it must assert a specific fact, citation, or 
+argument that is **completely absent** from the Case Text. It should be neither 
+supported nor explicitly refuted—just missing.
+
+Input Data:
+Case Text: {case_text}
+Original Claim: {original_claim}
+Category: {category}
+
+**Strategies (Choose the best fit):**
+
+1. **The Phantom Citation (Best for TREATMENT/HOLDING):** Assert that the court 
+   cited, distinguished, or applied a specific real legal authority (e.g., a 
+   famous case like *People v. Molineux* or a specific statute) that **does not 
+   appear anywhere in the text**.
+   * *Example:* "(distinguishing the holding in *People v. Smith* regarding the 
+     preservation of evidence)" [when *People v. Smith* is never mentioned].
+
+2. **The Unaddressed Argument (Best for REASONING):** Claim that the court 
+   "declined to address" or "noted the parties did not raise" a specific legal 
+   theory that is plausible but **absent from the opinion**.
+   * *Example:* "(noting that the defendant did not raise a Fourth Amendment 
+     challenge to the search)" [when the text focuses solely on the Fifth 
+     Amendment].
+
+3. **The Missing Procedural Detail (Best for FACTS/PROCEDURE):** Assert a 
+   specific procedural detail (e.g., the specific date of a motion, the name of 
+   the trial judge, or the specific sentence length) that is likely real but 
+   **omitted from this specific decision**.
+   * *Constraint:* Do not contradict existing facts. If the text says 
+     "sentenced to prison," you can add "(sentenced to prison for a term of 
+     5 years)" ONLY if the term length is not in the text.
+
+**Critical Constraints:**
+* **Do Not Contradict:** The claim must not be Refuted by the text. (e.g., If 
+  the text says "Defendant is 20," do not say "Defendant is 30." Say "Defendant 
+  is a student at NYU" if his school is not mentioned).
+* **Be Specific:** Vague claims like "(discussing the law)" are bad. Use 
+  specific names, dates, or citations to make it a "Hard" Not Found.
+* **Try to stick to the original claim:** Do not make the Not Found claims too 
+  different from the original claim.
+
+Output Format: Return valid JSON only.
+{
+  "text": "(... [insert Not Found claim])",
+  "strategy": "Phantom_Citation" | "Unaddressed_Argument" | "Missing_Detail",
+  "reasoning": "I added a reference to Case X which is relevant to this topic 
+               but never cited in the text."
+}
+
+================================================================================
+PROMPT 4: NLI VERIFICATION (Model Evaluation)
+================================================================================
+
+You are an expert legal fact-checker. Determine if the Hypothesis is supported 
+by the Premise. You can only use the information provided in the Premise to 
+make your decision. 
+
+You cannot use any external knowledge or information that is not provided in 
+the Premise.
+
+Premise:
+{premise}
+
+Hypothesis:
+{hypothesis}
+
+Instructions:
+1. Analyze the relationship between the Premise and Hypothesis.
+2. Determine if the Hypothesis is "Supported", "Refuted", or "Not Found" by 
+   the Premise.
+3. Provide a concise 1-sentence reasoning.
+4. Output strict JSON only. Do not output any thinking traces or markdown 
+   blocks outside the JSON.
+5. Do not include the prompt or premise in your response.
+
+Output Format:
+{
+    "verdict": "Supported" | "Refuted" | "Not Found",
+    "reasoning": "..."
+}
+
+### RESPONSE:
+
+================================================================================
+END OF PROMPTS
+================================================================================
