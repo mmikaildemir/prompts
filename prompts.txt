@@ -2,7 +2,7 @@
 FAACT BENCHMARK - PROMPT COLLECTION
 ================================================================================
 
-This document contains all prompts used in the FaaCT benchmark for:
+This document contains all prompts used in the PARCEL benchmark for:
 1. Generating Supported claims (parentheticals)
 2. Generating Refuted claims (adversarial poisoned claims)
 3. Generating Not Found claims (adversarial absent claims)
